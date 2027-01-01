@@ -46,7 +46,7 @@
   #define OUTNAME "Peaklab_Mongol_Setup"
 #endif
 #ifndef VERSION
-  #define VERSION "1.6"
+  #define VERSION "1.7"
 #endif
 #ifndef APPGUID
   #define APPGUID "B7B43F83-6C1E-4B7B-9E0A-5D3A1C9E0001"
@@ -415,6 +415,124 @@ begin
   Result := MaxN;       { Lang<MaxN+1>  ->  0-based index MaxN }
 end;
 
+{ ---------------------------------------------------------------- F65: one driver, two keyboard boards
+  The same step as the peaklab-f65 block in aula-fseries-mn/pack/install-*.ps1 (read the note there).
+  AULA's public F65 driver lists only the signature 3,0,0,0,1,AA; some newer boards report 3,0,0,0,2,15
+  and get "Please connect your device". The driver reads every Dev\kb\<folder>\KB.ini, so a copy of the
+  customer's own profile with that one line different makes it accept both. Nothing of AULA's is changed. }
+const
+  F65_OLD = 'psd=3,0,0,0,1,aa';
+  F65_NEW = 'Psd=3,0,0,0,2,15';          { same length as F65_OLD: SetNewBoard relies on it }
+
+{ Position of a line that is exactly Want (lower case), or 0. Compared as bytes: KB.ini may hold Chinese. }
+function FindIniLine(const Raw: AnsiString; const Want: String; From: Integer): Integer;
+var
+  I, J, L, E, C: Integer;
+  Ok: Boolean;
+begin
+  Result := 0;
+  L := Length(Want);
+  for I := From to Length(Raw) - L + 1 do
+  begin
+    Ok := (I = 1);
+    if not Ok then Ok := (Ord(Raw[I - 1]) = 10);
+    if not Ok then Continue;
+    for J := 1 to L do
+    begin
+      C := Ord(Raw[I + J - 1]);
+      if (C >= 65) and (C <= 90) then C := C + 32;
+      if C <> Ord(Want[J]) then begin Ok := False; Break; end;
+    end;
+    if not Ok then Continue;
+    E := I + L;
+    if E <= Length(Raw) then
+      if Ord(Raw[E]) = 13 then E := E + 1;
+    if E <= Length(Raw) then
+      if Ord(Raw[E]) <> 10 then Continue;
+    Result := I;
+    Exit;
+  end;
+end;
+
+{ Does any KB.ini under Dir already list the newer board? }
+function ListsNewBoard(const Dir: String): Boolean;
+var
+  FR: TFindRec;
+  Raw: AnsiString;
+begin
+  Result := False;
+  if FileExists(Dir + '\KB.ini') then
+    if LoadStringFromFile(Dir + '\KB.ini', Raw) then
+      if FindIniLine(Raw, Lowercase(F65_NEW), 1) > 0 then begin Result := True; Exit; end;
+  if FindFirst(Dir + '\*', FR) then
+  begin
+    try
+      repeat
+        if ((FR.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0) and (FR.Name <> '.') and (FR.Name <> '..') then
+          if ListsNewBoard(Dir + '\' + FR.Name) then begin Result := True; Exit; end;
+      until not FindNext(FR);
+    finally
+      FindClose(FR);
+    end;
+  end;
+end;
+
+{ Copy Src into Dst. At the top level, leave out KB.ini, F65N itself and folders that are profiles of their own. }
+function CopyProfile(const Src, Dst: String; Top: Boolean): Boolean;
+var
+  FR: TFindRec;
+  S, D: String;
+begin
+  Result := ForceDirectories(Dst);
+  if not Result then Exit;
+  if FindFirst(Src + '\*', FR) then
+  begin
+    try
+      repeat
+        if (FR.Name = '.') or (FR.Name = '..') then Continue;
+        S := Src + '\' + FR.Name;
+        D := Dst + '\' + FR.Name;
+        if (FR.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then
+        begin
+          if Top then
+            if (CompareText(FR.Name, 'F65N') = 0) or FileExists(S + '\KB.ini') then Continue;
+          if not CopyProfile(S, D, False) then begin Result := False; Exit; end;
+        end else
+        begin
+          if Top and (CompareText(FR.Name, 'KB.ini') = 0) then Continue;
+          if not FileCopy(S, D, False) then begin Result := False; Exit; end;
+        end;
+      until not FindNext(FR);
+    finally
+      FindClose(FR);
+    end;
+  end;
+end;
+
+procedure AddF65NewBoard(const AppFolder: String);
+var
+  Kb, Dst: String;
+  Raw: AnsiString;
+  P: Integer;
+begin
+  Kb := AddBackslash(AppFolder) + 'Dev\kb';
+  if not FileExists(Kb + '\KB.ini') then Exit;
+  if not LoadStringFromFile(Kb + '\KB.ini', Raw) then Exit;
+  P := FindIniLine(Raw, F65_OLD, 1);
+  if P = 0 then Exit;                    { not the F65, or a newer driver }
+  if ListsNewBoard(Kb) then Exit;
+  Dst := Kb + '\F65N';
+  if not CopyProfile(Kb, Dst, True) then begin Log('F65: could not copy the profile to ' + Dst); Exit; end;
+  while P > 0 do
+  begin
+    Raw := Copy(Raw, 1, P - 1) + F65_NEW + Copy(Raw, P + Length(F65_NEW), Length(Raw));
+    P := FindIniLine(Raw, F65_OLD, P);
+  end;
+  { KB.ini goes last: a half-made folder without it is ignored by the driver and finished by the next run }
+  if SaveStringToFile(Dst + '\KB.ini', Raw, False) then Log('F65: added a profile for the newer board (Dev\kb\F65N)')
+  else Log('F65: could not write ' + Dst + '\KB.ini');
+end;
+
 function AddLanguage(const DriverExe: String): Boolean;
 var
   Dir, Cfg, Dest, AppDir, Lad, Ini: String;
@@ -446,6 +564,8 @@ begin
       if SaveStringToFile(Ini, '[OPT]' + #13#10 + 'LangIndex=' + IntToStr(Index) + #13#10, False) then
         Log('wrote ' + Ini);
   end;
+
+  AddF65NewBoard(Dir);      { a bonus step: Mongolian is in place whether or not it applies }
   Result := True;
 end;
 

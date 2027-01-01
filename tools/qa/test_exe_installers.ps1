@@ -125,6 +125,60 @@ foreach ($key in $byModels) {
     }
 }
 
+# ======================================================== 1b. F65: one driver, two keyboard boards
+# The same cases as section 3b of test_installers.ps1, run against the one-file installer.
+$latin = [Text.Encoding]::GetEncoding(28591)
+function New-KbText([string]$psd) { return "[OPT]`r`nFw=24`r`nVID=0x258a`r`nPID=0x010C`r`nPsd=$psd`r`nName=AULA F65`r`n;" + [char]0xC4 + [char]0xE3 + " Psd=3,0,0,0,1,AA`r`n[KEY]`r`nK1=28,33,55,62, 0x02,0x1B,0x00,1`r`n" }
+function Get-KbTree([string]$kb) {
+    $h = @{}
+    foreach ($f in @(Get-ChildItem -LiteralPath $kb -Recurse -File)) { $h[$f.FullName.Substring($kb.Length + 1)] = [Convert]::ToBase64String((Bytes $f.FullName)) }
+    return $h
+}
+function Same-Tree($a, $b) {
+    if ($a.Count -ne $b.Count) { return $false }
+    foreach ($k in $a.Keys) { if (-not $b.ContainsKey($k) -or $b[$k] -cne $a[$k]) { return $false } }
+    return $true
+}
+$oldSig = '3,0,0,0,1,AA'; $newSig = '3,0,0,0,2,15'
+$f65cases = @(
+    @{ n = 'old F65 driver';                       key = 'F65';  root = $oldSig;         subs = @{};                  adds = $true },
+    @{ n = 'old F65 driver, half-made F65N';       key = 'F65';  root = $oldSig;         subs = @{};                  adds = $true; half = $true },
+    @{ n = 'driver that already lists the board';  key = 'F65';  root = $oldSig;         subs = @{ F65V2 = $newSig }; adds = $false },
+    @{ n = 'newer F65 driver (new board only)';    key = 'F65';  root = $newSig;         subs = @{};                  adds = $false },
+    @{ n = 'F108 (another model)';                 key = 'F108'; root = '3,0,0,0,1,BA';  subs = @{};                  adds = $false },
+    @{ n = 'F75 (AULA ships subfolders)';          key = 'F75';  root = $null;           subs = @{ '1' = '3,0,0,0,0,cd'; wired = '3,0,0,0,0,e1' }; adds = $false }
+)
+foreach ($c in $f65cases) {
+    $g = 'F65 second profile (exe)'
+    try {
+        $sb = Join-Path $work ('f65-' + [guid]::NewGuid().ToString('N').Substring(0, 5))
+        $inst = Join-Path $sb 'install'; $lad = Join-Path $sb 'lad'; $kb = Join-Path $inst 'Dev\kb'
+        foreach ($d in (Join-Path $inst 'Text\en'), (Join-Path $kb 'Cartoon'), $lad) { New-Item -ItemType Directory -Force $d | Out-Null }
+        Set-Content (Join-Path $inst 'OemDrv.exe') 'x'
+        [IO.File]::WriteAllBytes((Join-Path $inst 'Cfg.ini'), (New-CfgBytes $cfgCases[0].t))
+        if ($c.root) { [IO.File]::WriteAllBytes((Join-Path $kb 'KB.ini'), $latin.GetBytes((New-KbText $c.root))) }
+        [IO.File]::WriteAllBytes((Join-Path $kb 'keyimg.png'), [byte[]](0x89, 0x50, 0x4E, 0x47, 0, 255, 13, 10))
+        Set-Content (Join-Path $kb 'Cartoon\wheel_unit.txt') 'wheel'
+        foreach ($k in $c.subs.Keys) { New-Item -ItemType Directory -Force (Join-Path $kb $k) | Out-Null; [IO.File]::WriteAllBytes((Join-Path $kb "$k\KB.ini"), $latin.GetBytes((New-KbText $c.subs[$k]))) }
+        $want = Get-KbTree $kb
+        if ($c.half) { New-Item -ItemType Directory -Force (Join-Path $kb 'F65N\Cartoon') | Out-Null }
+        if ($c.adds) {
+            $want['F65N\Cartoon\wheel_unit.txt'] = $want['Cartoon\wheel_unit.txt']
+            $want['F65N\keyimg.png'] = $want['keyimg.png']
+            $want['F65N\KB.ini'] = [Convert]::ToBase64String($latin.GetBytes((New-KbText $newSig)))   # only the setting, not the comment that looks like it
+        }
+        $exe = Join-Path $exeDir "AULA_$($c.key)_driver_mn_setup.exe"
+        $r = Run-Exe $exe @((Sw 'DRIVERDIR' $inst), (Sw 'LAD' $lad))
+        $got = Get-KbTree $kb
+        Check $g "$($c.n): installer reports no failure" (-not $r.failed) ''
+        Check $g "$($c.n): $(if ($c.adds) { 'adds exactly F65N, one line different, nothing else touched' } else { 'keyboard files left exactly as they were' })" (Same-Tree $got $want) ('files: ' + ((@($got.Keys) | Sort-Object) -join ', '))
+        if ($c.adds) {
+            $r2 = Run-Exe $exe @((Sw 'DRIVERDIR' $inst), (Sw 'LAD' $lad))
+            Check $g "$($c.n): second run changes nothing" ((Same-Tree (Get-KbTree $kb) $want) -and -not $r2.failed) ''
+        }
+    } catch { Check $g "$($c.n): test ran to completion" $false ("aborted: " + $_.Exception.Message) }
+}
+
 # ============================================================ 2. .lan family (6 models)
 $cfgXmlBody = "<?xml version=`"1.0`" encoding=`"UTF-8`"?>`r`n<config>`r`n`t<language.info default_lan=`"1033`">`r`n`t`t<lan value=`"2052`" />`r`n`t`t<lan value=`"1033`" />`r`n`t</language.info>`r`n</config>`r`n"
 $cfgXmlNoDefault = $cfgXmlBody.Replace(' default_lan="1033"', '')
