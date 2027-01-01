@@ -31,7 +31,7 @@ sys.stdout.reconfigure(encoding='utf-8')
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))      # folder holding all the repos
 ISS = os.path.join(HERE, 'peaklab.iss')
-VERSION = '1.7'
+VERSION = '1.8'
 
 FS = os.path.join(ROOT, 'aula-fseries-mn')
 KY = os.path.join(ROOT, 'kysona-m600-mn')

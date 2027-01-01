@@ -270,6 +270,35 @@
         "frame"
       ],
       "mn": "кадр"
+    },
+    {
+      "en": [
+        "calculator"
+      ],
+      "mn": "тооны",
+      "note": "calculator = Тооны машин, the everyday word. Тооцоолуур is bookish."
+    },
+    {
+      "en": [
+        "sleep"
+      ],
+      "mn": "унт",
+      "avoid": [
+        "нойрсох",
+        "нойрсохгүй",
+        "нойрссон"
+      ],
+      "note": "нойрсох is the honorific word for a person sleeping; for a device say унтах, or унтрах for its lights."
+    },
+    {
+      "en": [
+        "fire key"
+      ],
+      "mn": "буудах",
+      "avoid": [
+        "гал"
+      ],
+      "note": "rapid-fire button. Галын товчлуур reads as 'key of the fire (flames)'."
     }
   ],
   "_suffixes": [
