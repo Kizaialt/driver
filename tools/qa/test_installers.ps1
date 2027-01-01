@@ -243,6 +243,72 @@ foreach ($mode in 'auto', 'langonly') {
     Check 'F-series BYCOMBO4' 'section ran to completion' $false ("aborted: " + $_.Exception.Message)
 }
 
+# ============================= 3b. F65: one driver, two keyboard boards
+# Some F65 units report a model signature AULA's public driver does not list, so the driver says
+# "connect your device". The two BYCOMBO4 scripts add a second profile (Dev\kb\F65N). Confirmed on a
+# real keyboard 2027-01-01; here we check the files, including what must NOT be touched.
+try {
+$f65a = [IO.File]::ReadAllText((Join-Path $fs 'pack\install-auto.ps1'), [Text.Encoding]::UTF8)
+$f65m = [IO.File]::ReadAllText((Join-Path $fs 'pack\install-mn.ps1'), [Text.Encoding]::UTF8)
+$rx = '(?s)#region peaklab-f65.*?#endregion peaklab-f65'
+Check 'F65 second profile' 'the peaklab-f65 block is identical in both scripts' ([regex]::Match($f65a, $rx).Success -and [regex]::Match($f65a, $rx).Value -eq [regex]::Match($f65m, $rx).Value) ''
+
+$latin = [Text.Encoding]::GetEncoding(28591)
+function New-KbText([string]$psd) { return "[OPT]`r`nFw=24`r`nVID=0x258a`r`nPID=0x010C`r`nPsd=$psd`r`nName=AULA F65`r`n;" + [char]0xC4 + [char]0xE3 + " Psd=3,0,0,0,1,AA`r`n[KEY]`r`nK1=28,33,55,62, 0x02,0x1B,0x00,1`r`n" }
+function Get-KbTree([string]$kb) {
+    $h = [ordered]@{}
+    foreach ($f in @(Get-ChildItem -LiteralPath $kb -Recurse -File | Sort-Object FullName)) { $h[$f.FullName.Substring($kb.Length + 1)] = [Convert]::ToBase64String((Bytes $f.FullName)) }
+    return $h
+}
+function Same-Tree($a, $b) { return ((@($a.Keys) -join '|') -eq (@($b.Keys) -join '|') -and (@($a.Values) -join '|') -eq (@($b.Values) -join '|')) }
+$old = '3,0,0,0,1,AA'; $newSig = '3,0,0,0,2,15'
+$f65cases = @(
+    @{ n = 'old F65 driver';                       root = $old;            subs = @{};                                        adds = $true },
+    @{ n = 'old F65 driver, half-made F65N';       root = $old;            subs = @{};                                        adds = $true; half = $true },
+    @{ n = 'driver that already lists the board';  root = $old;            subs = @{ F65V2 = $newSig };                       adds = $false },
+    @{ n = 'newer F65 driver (new board only)';    root = $newSig;         subs = @{};                                        adds = $false },
+    @{ n = 'F108 (another model)';                 root = '3,0,0,0,1,BA';  subs = @{};                                        adds = $false },
+    @{ n = 'F75 (AULA ships subfolders)';          root = $null;           subs = @{ '1' = '3,0,0,0,0,cd'; wired = '3,0,0,0,0,e1' }; adds = $false }
+)
+foreach ($mode in 'auto', 'langonly') {
+    foreach ($c in $f65cases) {
+        $g = "F65 second profile ($mode)"
+        $sb = Join-Path $work ("f65-$mode-" + [guid]::NewGuid().ToString('N').Substring(0, 5))
+        $inst = Join-Path $sb 'install'; $lad = Join-Path $sb 'lad'; $bundle = Join-Path $sb 'bundle'; $kb = Join-Path $inst 'Dev\kb'
+        foreach ($d in (Join-Path $inst 'Text\en'), (Join-Path $kb 'Cartoon'), $lad, (Join-Path $bundle 'lang')) { New-Item -ItemType Directory -Force $d | Out-Null }
+        Set-Content (Join-Path $inst 'OemDrv.exe') 'x'
+        [IO.File]::WriteAllBytes((Join-Path $inst 'Cfg.ini'), (New-Object Text.UnicodeEncoding($false, $true)).GetPreamble() + [Text.Encoding]::Unicode.GetBytes($cfgFixture))
+        if ($c.root) { [IO.File]::WriteAllBytes((Join-Path $kb 'KB.ini'), $latin.GetBytes((New-KbText $c.root))) }
+        [IO.File]::WriteAllBytes((Join-Path $kb 'keyimg.png'), [byte[]](0x89, 0x50, 0x4E, 0x47, 0, 255, 13, 10))
+        Set-Content (Join-Path $kb 'Cartoon\wheel_unit.txt') 'wheel'
+        foreach ($k in $c.subs.Keys) { New-Item -ItemType Directory -Force (Join-Path $kb $k) | Out-Null; [IO.File]::WriteAllBytes((Join-Path $kb "$k\KB.ini"), $latin.GetBytes((New-KbText $c.subs[$k]))) }
+        $before = Get-KbTree $kb
+        if ($c.half) { New-Item -ItemType Directory -Force (Join-Path $kb 'F65N\Cartoon') | Out-Null }
+        Copy-Item (Join-Path $fs 'dist\AULA_F65_driver\text.xml') (Join-Path $bundle $(if ($mode -eq 'auto') { 'lang\text.xml' } else { 'text.xml' }))
+        $script = Make-TestScript (Join-Path $fs $(if ($mode -eq 'auto') { 'pack\install-auto.ps1' } else { 'pack\install-mn.ps1' })) $bundle (Join-Path $inst 'OemDrv.exe')
+        $xargs = $(if ($mode -eq 'auto') { "-Applied -UserLocalAppData `"$lad`"" } else { '' })
+        $out = Run-Script $script $xargs
+        $after = Get-KbTree $kb
+        $want = [ordered]@{}; foreach ($k in $before.Keys) { $want[$k] = $before[$k] }
+        if ($c.adds) {
+            $want['F65N\Cartoon\wheel_unit.txt'] = $before['Cartoon\wheel_unit.txt']
+            $want['F65N\KB.ini'] = [Convert]::ToBase64String($latin.GetBytes((New-KbText $newSig)))   # only the setting, not the comment that looks like it
+            $want['F65N\keyimg.png'] = $before['keyimg.png']
+        }
+        $exp = [ordered]@{}; foreach ($k in ($want.Keys | Sort-Object)) { $exp[$k] = $want[$k] }
+        $got = [ordered]@{}; foreach ($k in ($after.Keys | Sort-Object)) { $got[$k] = $after[$k] }
+        Check $g "$($c.n): runs without an error" ($out -notmatch $errPattern) (($out -split "`n" | Select-String $errPattern | Select-Object -First 1) -join '')
+        Check $g "$($c.n): $(if ($c.adds) { 'adds exactly F65N, one line different, nothing else touched' } else { 'keyboard files left exactly as they were' })" (Same-Tree $got $exp) ('files: ' + (@($got.Keys) -join ', '))
+        if ($c.adds -and -not $c.half) {
+            $out2 = Run-Script $script $xargs; $again = Get-KbTree $kb
+            Check $g "$($c.n): second run changes nothing" ($out2 -notmatch $errPattern -and (Same-Tree $again $after)) ''
+        }
+    }
+}
+} catch {
+    Check 'F65 second profile' 'section ran to completion' $false ("aborted: " + $_.Exception.Message)
+}
+
 # ========================================================== 4. F-series .lan
 try {
 $g = 'F-series .lan family (one-click)'
