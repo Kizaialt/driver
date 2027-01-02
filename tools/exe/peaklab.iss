@@ -46,7 +46,7 @@
   #define OUTNAME "Peaklab_Mongol_Setup"
 #endif
 #ifndef VERSION
-  #define VERSION "1.8"
+  #define VERSION "1.9"
 #endif
 #ifndef APPGUID
   #define APPGUID "B7B43F83-6C1E-4B7B-9E0A-5D3A1C9E0001"
