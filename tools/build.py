@@ -151,6 +151,19 @@ def mn_row(m):
             '<div class="after">%s</div>'
         ) % (req('pack'), WARN_WIN, esc(m.get('auto') or m['pack']), DL, steps, shot, opens)
 
+        if m.get('web'):
+            # Our own browser driver first: nothing to install. The zip stays for what it cannot do yet.
+            body = (
+                '<div class="plain">'
+                '<div class="steptitle">Хөтчөөс шууд тохируулах</div>'
+                '<div class="stephint">Юу ч суулгахгүй. Гараа кабелиар холбоод товчлуур, гэрлээ монголоор тохируулна.</div>'
+                '%s%s'
+                '<a class="btn" href="%s" target="_blank" rel="noopener">%sДрайвер нээх</a>'
+                '</div>'
+                '<details class="alt"><summary>Windows драйвер суулгах%s</summary>'
+                '<p class="altnote">Макро хийх, гар унтах хугацааг солих бол энэ драйвер хэрэгтэй.</p>%s</details>'
+            ) % (req('web'), WARN_HID, esc(m['web']), EXT, CHEV, body)
+
     return (
         '<details class="item" id="%s" data-k="%s">'
         '<summary class="row">'

@@ -22,6 +22,7 @@
 | Загвар | Хэрхэн |
 |---|---|
 | AULA WIN 60 HE / WIN 68 HE | [Онлайн драйвер](https://kizaialt.github.io/winhe-driver/) — суулгах шаардлагагүй |
+| AULA F65 | [Онлайн драйвер](https://kizaialt.github.io/aula-f65-web/) — суулгах шаардлагагүй, эсвэл доорх Windows багц |
 | AULA F65 / F75 / F99 / F108 | Үйлдвэрлэгчийн драйвер + [монгол багц](https://github.com/Kizaialt/aula-fseries-mn) |
 | KYSONA M600 / M600 V2 | Үйлдвэрлэгчийн драйвер + [монгол багц](https://github.com/Kizaialt/kysona-m600-mn) |
 

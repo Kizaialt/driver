@@ -24,6 +24,7 @@ KYSONA_LIST = 'https://shop.kysona.com/pages/downloads'
 
 WEB_DRIVER = 'https://kizaialt.github.io/winhe-driver/'
 FSERIES_REL = 'https://github.com/Kizaialt/aula-fseries-mn/releases/download/v1.8/'
+F65_WEB = 'https://kizaialt.github.io/aula-f65-web/'
 KYSONA_REL = 'https://github.com/Kizaialt/kysona-m600-mn/releases/download/v1.7/'
 
 
@@ -60,8 +61,11 @@ MONGOLIAN = [
         'web': WEB_DRIVER,
     },
     {
+        # 'web' on a pack row: our own browser driver is offered first, the zip stays below it
         'brand': 'AULA', 'name': 'F65', 'type': 'kb', 'kind': 'pack',
         'alias': ['ф65', 'f 65'],
+        'note': 'Суулгахгүйгээр хөтчөөс тохируулна',
+        'web': F65_WEB,
         'vendor': None,          # filled from the scrape
         'pack': FSERIES_REL + 'AULA_F65_driver_mn.zip',
         'auto': FSERIES_REL + 'AULA_F65_driver_mn_auto.zip',

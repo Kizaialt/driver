@@ -45,6 +45,8 @@
     "ф65",
     "f 65"
    ],
+   "note": "Суулгахгүйгээр хөтчөөс тохируулна",
+   "web": "https://kizaialt.github.io/aula-f65-web/",
    "vendor": "https://www.aulastar.com/index.php?m=home&c=View&a=custom_download_file&aid=545&lang=&field=ab5cVgAFCQUHVQkAVlJTBwRSCVUFAQEFU1AAAFRQQgoSXUQ",
    "pack": "https://github.com/Kizaialt/aula-fseries-mn/releases/download/v1.8/AULA_F65_driver_mn.zip",
    "auto": "https://github.com/Kizaialt/aula-fseries-mn/releases/download/v1.8/AULA_F65_driver_mn_auto.zip",

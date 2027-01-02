@@ -222,7 +222,14 @@ details[open] > .row{background:var(--surface-2)}
   white-space:nowrap;
 }
 .chev{flex:none;color:var(--muted);transition:transform .18s var(--ease)}
-details[open] .chev{transform:rotate(180deg)}
+details[open] > summary .chev{transform:rotate(180deg)}
+
+/* second way in, folded under the first (a model with both a web driver and a zip) */
+.alt{margin-top:18px;border-top:1px solid var(--border)}
+.alt > summary{display:flex;align-items:center;gap:8px;padding:12px 0;min-height:44px;cursor:pointer;list-style:none;font-size:14px;font-weight:500;color:var(--ink)}
+.alt > summary::-webkit-details-marker{display:none}
+.alt > summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
+.altnote{font-size:13.5px;color:var(--muted);margin-bottom:14px;max-width:56ch}
 
 /* ---------- expanded body ---------- */
 .body{padding:2px 4px 20px}
